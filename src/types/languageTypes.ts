@@ -291,6 +291,8 @@ export type TranslationDictionary = {
 		codeSendFailed: string;
 	};
 	validation: {
+		urlInvalid: string;
+		cropRequired: string;
 		required: string;
 		shortRequired: string;
 		passwordMismatch: string;

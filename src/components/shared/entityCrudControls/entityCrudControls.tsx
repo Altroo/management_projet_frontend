@@ -2,7 +2,8 @@
 
 import { runAsyncWithErrorHandler } from '@/utils/runWithCleanup';
 import { runWithCleanup } from '@/utils/runWithCleanup';
-import { useState, type FC, type ReactNode } from 'react';
+import { useState, useEffect, useRef, type FC, type ReactNode } from 'react';
+import { useFormik } from 'formik';
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Stack } from '@mui/material';
 import { Close as CloseIcon, Delete as DeleteIcon, Edit as EditIcon } from '@mui/icons-material';
 import type { Theme } from '@mui/material/styles';
@@ -28,7 +29,7 @@ type EntityCrudControlsProps = {
 	onAddSuccess: (id: number) => void;
 	onDeleteSuccess?: () => void;
 	disabled?: boolean;
-	addDisabled?: boolean;
+	addValidationError?: string;
 };
 
 const getMutationErrorMessage = (error: unknown, fallback: string): string => {
@@ -61,13 +62,23 @@ const EntityCrudControls: FC<EntityCrudControlsProps> = ({
 	onAddSuccess,
 	onDeleteSuccess,
 	disabled = false,
-	addDisabled = false,
+	addValidationError,
 }) => {
 	const { t } = useLanguage();
 	const [openAddModal, setOpenAddModal] = useState(false);
 	const [openEditDialog, setOpenEditDialog] = useState(false);
-	const [editName, setEditName] = useState('');
-	const [editError, setEditError] = useState<string | null>(null);
+	const editContentRef = useRef<HTMLDivElement>(null);
+	const editFormik = useFormik({
+		initialValues: { name: '', globalError: '' },
+		validate: ({ name }) => (name.trim() ? {} : { name: t.validation.required }),
+		onSubmit: async () => handleEditSubmit(),
+	});
+	const editName = editFormik.values.name;
+	const editError = editFormik.submitCount > 0 ? editFormik.errors.name || editFormik.errors.globalError : undefined;
+	useEffect(() => {
+		if (editFormik.submitCount > 0 && !editFormik.isSubmitting && editError)
+			editContentRef.current?.scrollTo?.({ top: 0, behavior: 'smooth' });
+	}, [editFormik.submitCount, editFormik.isSubmitting, editError]);
 	const [openDeleteDialog, setOpenDeleteDialog] = useState(false);
 	const [actionLoading, setActionLoading] = useState(false);
 
@@ -79,13 +90,12 @@ const EntityCrudControls: FC<EntityCrudControlsProps> = ({
 
 	const handleEditOpen = () => {
 		if (!selectedItem?.value) return;
-		setEditName(selectedItem.value);
-		setEditError(null);
+		editFormik.resetForm({ values: { name: selectedItem.value, globalError: '' } });
 		setOpenEditDialog(true);
 	};
 
 	const handleEditSubmit = async () => {
-		if (!selectedId || !editName.trim()) return;
+		if (!selectedId || actionLoading) return;
 		setActionLoading(true);
 		await runWithCleanup(
 			async () => {
@@ -103,7 +113,7 @@ const EntityCrudControls: FC<EntityCrudControlsProps> = ({
 						setOpenEditDialog(false);
 					},
 					async (error) => {
-						setEditError(getMutationErrorMessage(error, `${t.common.update} ${label}`));
+						editFormik.setFieldError('globalError', getMutationErrorMessage(error, `${t.common.update} ${label}`));
 					},
 				);
 			},
@@ -152,12 +162,7 @@ const EntityCrudControls: FC<EntityCrudControlsProps> = ({
 						</IconButton>
 					</>
 				)}
-				<Button
-					size="small"
-					variant="outlined"
-					onClick={() => setOpenAddModal(true)}
-					disabled={disabled || addDisabled}
-				>
+				<Button size="small" variant="outlined" onClick={() => setOpenAddModal(true)} disabled={disabled}>
 					{t.common.add}
 				</Button>
 			</Stack>
@@ -170,12 +175,13 @@ const EntityCrudControls: FC<EntityCrudControlsProps> = ({
 				inputTheme={inputTheme}
 				mutationFn={addEntity}
 				buildPayload={buildAddPayload}
+				validationError={addValidationError}
 				onSuccess={onAddSuccess}
 			/>
 
 			<Dialog open={openEditDialog} onClose={() => setOpenEditDialog(false)}>
 				<DialogTitle>{`${t.common.update} ${label}`}</DialogTitle>
-				<DialogContent>
+				<DialogContent ref={editContentRef}>
 					<Stack sx={{ mt: 1 }}>
 						<CustomTextInput
 							id={`edit_${label}`}
@@ -184,10 +190,7 @@ const EntityCrudControls: FC<EntityCrudControlsProps> = ({
 							fullWidth
 							size="small"
 							value={editName}
-							onChange={(event) => {
-								setEditName(event.target.value);
-								if (editError) setEditError(null);
-							}}
+							onChange={editFormik.handleChange('name')}
 							error={Boolean(editError)}
 							helperText={editError ?? ''}
 							theme={inputTheme}
@@ -197,7 +200,11 @@ const EntityCrudControls: FC<EntityCrudControlsProps> = ({
 				</DialogContent>
 				<DialogActions>
 					<Button onClick={() => setOpenEditDialog(false)}>{t.common.cancel}</Button>
-					<Button onClick={handleEditSubmit} variant="contained" disabled={actionLoading || !editName.trim()}>
+					<Button
+						onClick={() => void editFormik.submitForm()}
+						variant="contained"
+						disabled={actionLoading || editFormik.isSubmitting}
+					>
 						{t.common.update}
 					</Button>
 				</DialogActions>

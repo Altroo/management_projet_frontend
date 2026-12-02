@@ -608,8 +608,12 @@ export const ExpenseFormContent: FC<ExpenseFormContentProps> = ({
 												deleteEntity={({ id: entityId }) => deleteExpenseSubCategory({ id: entityId })}
 												buildAddPayload={(name) => ({ name, category: Number(formik.values.category) })}
 												buildEditPayload={(name) => ({ name, category: Number(formik.values.category) })}
-												addDisabled={!formik.values.category}
-												disabled={Boolean(quote) || !formik.values.category}
+												addValidationError={
+													!formik.values.category
+														? `${t.rawData.fieldLabels.expense.category}: ${t.validation.required}`
+														: undefined
+												}
+												disabled={Boolean(quote)}
 												onAddSuccess={(newId) => {
 													void formik.setFieldValue('quote', null);
 													void formik.setFieldValue('sous_categorie', newId);

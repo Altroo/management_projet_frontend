@@ -125,6 +125,7 @@ jest.mock('@/utils/themes', () => ({
 }));
 
 jest.mock('@/utils/helpers', () => ({
+	...jest.requireActual('@/utils/helpers'),
 	getLabelForKey: jest.fn((labels: Record<string, string>, key: string) => labels[key] || key),
 	setFormikAutoErrors: jest.fn(),
 }));
@@ -134,14 +135,6 @@ jest.mock('@/utils/rawData', () => ({
 		{ code: 'en_cours', value: 'En cours' },
 		{ code: 'complete', value: 'Complété' },
 	]),
-}));
-
-jest.mock('@/utils/formValidationSchemas', () => ({
-	projectSchema: { parse: jest.fn() },
-}));
-
-jest.mock('zod-formik-adapter', () => ({
-	toFormikValidationSchema: jest.fn(() => undefined),
 }));
 
 jest.mock('@/utils/routes', () => ({

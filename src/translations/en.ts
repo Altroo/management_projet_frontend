@@ -292,6 +292,8 @@ export const en: TranslationDictionary = {
 		codeSendFailed: 'Failed to send the code.',
 	},
 	validation: {
+		urlInvalid: 'Enter a valid URL.',
+		cropRequired: 'Crop the logo before saving it.',
 		required: 'This field is required.',
 		shortRequired: 'Required.',
 		passwordMismatch: 'Passwords do not match',

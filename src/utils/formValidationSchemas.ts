@@ -323,3 +323,25 @@ export const quoteSchema = z.object({
 	amount_tva: quoteMoneyField(false),
 	status: z.enum(['received', 'validated', 'rejected']),
 });
+
+export const realBudgetEntrySchema = z.object({
+	date: requiredDateField(() => getT().common.date),
+	stage: z
+		.string()
+		.trim()
+		.min(1, { error: INPUT_REQUIRED })
+		.max(200, { error: () => INPUT_MAX(200) }),
+	description: z.string().max(300, { error: () => INPUT_MAX(300) }),
+	montant_client: z.string().nonempty({ error: INPUT_REQUIRED }).pipe(quoteMoneyField(false)),
+	montant_fournisseur: z.string().nonempty({ error: INPUT_REQUIRED }).pipe(quoteMoneyField(false)),
+	notes: z.string(),
+});
+
+export const paymentScheduleDraftSchema = paymentScheduleSchema.omit({ project: true, globalError: true }).extend({
+	expected_amount: z.string().nonempty({ error: INPUT_REQUIRED }).pipe(quoteMoneyField(false)),
+	description: z
+		.string()
+		.trim()
+		.min(1, { error: INPUT_REQUIRED })
+		.max(300, { error: () => INPUT_MAX(300) }),
+});

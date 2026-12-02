@@ -293,6 +293,8 @@ export const fr: TranslationDictionary = {
 		codeSendFailed: "Échec de l'envoi du code.",
 	},
 	validation: {
+		urlInvalid: 'Saisissez une URL valide.',
+		cropRequired: 'Recadrez le logo avant de l’enregistrer.',
 		required: 'Ce champ est obligatoire.',
 		shortRequired: 'Obligatoire.',
 		passwordMismatch: 'Les mots de passe ne correspondent pas',

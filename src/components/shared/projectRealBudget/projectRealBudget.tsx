@@ -1,10 +1,15 @@
 'use client';
 
+import { useFormik } from 'formik';
+import { toFormikValidate } from 'zod-formik-adapter';
+import { realBudgetEntrySchema } from '@/utils/formValidationSchemas';
+import FormValidationErrors from '@/components/shared/formValidationErrors/formValidationErrors';
 import { runWithCleanup } from '@/utils/runWithCleanup';
 import {
 	useEffect,
 	useImperativeHandle,
 	useState,
+	useRef,
 	type ChangeEvent,
 	type Dispatch,
 	type FC,
@@ -47,7 +52,7 @@ import type { GridColDef, GridRenderCellParams } from '@mui/x-data-grid';
 import { useDataGridPagination } from '@/components/shared/paginatedDataGrid/useDataGridPagination';
 import { DataGrid } from '@mui/x-data-grid';
 import { frFR } from '@mui/x-data-grid/locales';
-import { format, parseISO } from 'date-fns';
+import { format, parseISO, isValid } from 'date-fns';
 import {
 	useCreateRealBudgetEntryMutation,
 	useDeleteRealBudgetEntryMutation,
@@ -78,6 +83,7 @@ type ProjectRealBudgetCardProps = {
 	validationAttempted?: boolean;
 	queuedEntries?: QueuedRealBudgetEntry[];
 	setQueuedEntries?: Dispatch<SetStateAction<QueuedRealBudgetEntry[]>>;
+	onValidationErrorsChange?: (errors: Record<string, string>) => void;
 	onDraftStateChange?: (state: { hasInput: boolean; isComplete: boolean }) => void;
 	ref?: Ref<ProjectRealBudgetCardHandle>;
 };
@@ -184,6 +190,7 @@ const ProjectRealBudgetCard = ({
 	queuedEntries = [],
 	setQueuedEntries,
 	onDraftStateChange,
+	onValidationErrorsChange,
 	ref,
 }: ProjectRealBudgetCardProps) => {
 	const { t } = useLanguage();
@@ -195,12 +202,35 @@ const ProjectRealBudgetCard = ({
 	} = useGetRealBudgetEntriesQuery({ project: projectId }, { skip: !projectId, refetchOnMountOrArgChange: true });
 	const [createEntry] = useCreateRealBudgetEntryMutation();
 	const [deleteEntry] = useDeleteRealBudgetEntryMutation();
-	const [date, setDate] = useState(today());
-	const [stage, setStage] = useState('');
-	const [description, setDescription] = useState('');
-	const [notes, setNotes] = useState('');
-	const [montantClient, setMontantClient] = useState('');
-	const [montantFournisseur, setMontantFournisseur] = useState('');
+	const formik = useFormik({
+		initialValues: {
+			date: today(),
+			stage: '',
+			description: '',
+			notes: '',
+			montant_client: '',
+			montant_fournisseur: '',
+		},
+		validate: toFormikValidate(realBudgetEntrySchema),
+		validateOnMount: true,
+		onSubmit: () => {},
+	});
+	const {
+		date,
+		stage,
+		description,
+		notes,
+		montant_client: montantClient,
+		montant_fournisseur: montantFournisseur,
+	} = formik.values;
+	const setDate = (value: string) => void formik.setFieldValue('date', value);
+	const setStage = (value: string) => void formik.setFieldValue('stage', value);
+	const setDescription = (value: string) => void formik.setFieldValue('description', value);
+	const setNotes = (value: string) => void formik.setFieldValue('notes', value);
+	const setMontantClient = (value: string) => void formik.setFieldValue('montant_client', value);
+	const setMontantFournisseur = (value: string) => void formik.setFieldValue('montant_fournisseur', value);
+	const submissionLock = useRef(false);
+	const cardRef = useRef<HTMLDivElement>(null);
 	const [isPending, setIsPending] = useState(false);
 	const [paginationModel, setPaginationModel] = useDataGridPagination(5, 'real_budget');
 	const [draftValidationAttempted, setDraftValidationAttempted] = useState(false);
@@ -212,13 +242,21 @@ const ProjectRealBudgetCard = ({
 	const hasDraftInput = Boolean(
 		stage.trim() || description.trim() || notes.trim() || montantClient || montantFournisseur,
 	);
-	const canSubmit = Boolean(date && stage.trim() && montantClient && montantFournisseur);
-	const shouldShowDraftErrors = validationAttempted || draftValidationAttempted;
+	const canSubmit = realBudgetEntrySchema.safeParse(formik.values).success;
+	const shouldShowDraftErrors = draftValidationAttempted || (validationAttempted && hasDraftInput);
 	const draftErrors = {
-		date: shouldShowDraftErrors && !date,
-		stage: shouldShowDraftErrors && !stage.trim(),
-		montantClient: shouldShowDraftErrors && !montantClient,
-		montantFournisseur: shouldShowDraftErrors && !montantFournisseur,
+		date: shouldShowDraftErrors ? formik.errors.date : undefined,
+		stage: shouldShowDraftErrors ? formik.errors.stage : undefined,
+		montantClient: shouldShowDraftErrors ? formik.errors.montant_client : undefined,
+		montantFournisseur: shouldShowDraftErrors ? formik.errors.montant_fournisseur : undefined,
+	};
+	useEffect(() => {
+		onValidationErrorsChange?.(shouldShowDraftErrors ? formik.errors : {});
+	}, [formik.errors, onValidationErrorsChange, shouldShowDraftErrors]);
+	const showValidationFailure = () => {
+		onError(t.users.fixValidationErrors);
+		if (onValidationErrorsChange) window.scrollTo({ top: 0, behavior: 'smooth' });
+		else cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 	};
 
 	const savedAndQueuedRows = (() => {
@@ -284,12 +322,9 @@ const ProjectRealBudgetCard = ({
 	})();
 
 	const resetFields = () => {
-		setDate(today());
-		setStage('');
-		setDescription('');
-		setNotes('');
-		setMontantClient('');
-		setMontantFournisseur('');
+		formik.resetForm({
+			values: { date: today(), stage: '', description: '', notes: '', montant_client: '', montant_fournisseur: '' },
+		});
 	};
 
 	const buildDraftEntry = (): QueuedRealBudgetEntry => ({
@@ -303,39 +338,54 @@ const ProjectRealBudgetCard = ({
 	});
 
 	const handleAdd = async (options: { silent?: boolean } = {}): Promise<ProjectRealBudgetDraftSubmitResult> => {
-		setDraftValidationAttempted(true);
-		if (!editable || !hasDraftInput) return { status: 'empty' };
-		if (!canSubmit) return { status: 'invalid' };
-
-		const entry = buildDraftEntry();
-
-		if (!projectId) {
-			setQueuedEntries?.((current) => [...current, entry]);
-			setPaginationModel((current) => ({ ...current, page: 0 }));
-			resetFields();
-			setDraftValidationAttempted(false);
-			return { status: 'queued', entry };
-		}
-
-		setIsPending(true);
+		if (!editable || (options.silent && !hasDraftInput)) return { status: 'empty' };
+		if (submissionLock.current || isPending || isLoading) return { status: 'failed' };
+		submissionLock.current = true;
 		return await runWithCleanup(
 			async () => {
-				try {
-					await createEntry({ data: buildRealBudgetEntryPayload(projectId, entry) }).unwrap();
-					await refetch();
+				setDraftValidationAttempted(true);
+				const errors = await formik.validateForm();
+				if (Object.keys(errors).length) {
+					showValidationFailure();
+					return { status: 'invalid' };
+				}
+
+				const entry = buildDraftEntry();
+
+				if (!projectId) {
+					setQueuedEntries?.((current) => [...current, entry]);
 					setPaginationModel((current) => ({ ...current, page: 0 }));
 					resetFields();
 					setDraftValidationAttempted(false);
-					if (!options.silent) {
-						onSuccess(t.realBudget.entryAddedSuccess);
-					}
-					return { status: 'saved' };
-				} catch (err) {
-					onError(extractApiErrorMessage(err, t.realBudget.entryAddError));
-					return { status: 'failed' };
+					return { status: 'queued', entry };
 				}
+
+				setIsPending(true);
+				return await runWithCleanup(
+					async () => {
+						try {
+							await createEntry({ data: buildRealBudgetEntryPayload(projectId, entry) }).unwrap();
+							await refetch();
+							setPaginationModel((current) => ({ ...current, page: 0 }));
+							resetFields();
+							setDraftValidationAttempted(false);
+							if (!options.silent) {
+								onSuccess(t.realBudget.entryAddedSuccess);
+							}
+							return { status: 'saved' };
+						} catch (err) {
+							const message = extractApiErrorMessage(err, t.realBudget.entryAddError);
+							formik.setFieldError('globalError', message);
+							showValidationFailure();
+							return { status: 'failed' };
+						}
+					},
+					() => setIsPending(false),
+				);
 			},
-			() => setIsPending(false),
+			() => {
+				submissionLock.current = false;
+			},
 		);
 	};
 
@@ -370,7 +420,7 @@ const ProjectRealBudgetCard = ({
 		setQueuedEntries?.((current) => current.filter((row) => row.id !== id));
 	};
 
-	const amountInput = (setter: Dispatch<SetStateAction<string>>) => (event: ChangeEvent<HTMLInputElement>) => {
+	const amountInput = (setter: (value: string) => void) => (event: ChangeEvent<HTMLInputElement>) => {
 		if (/^(0|[1-9]\d*)?([.,]\d*)?$/.test(event.target.value)) setter(event.target.value);
 	};
 
@@ -397,7 +447,7 @@ const ProjectRealBudgetCard = ({
 			icon,
 			inputMode,
 			align = 'left',
-			error = false,
+			error,
 		}: {
 			value: string;
 			onChange: (event: ChangeEvent<HTMLInputElement>) => void;
@@ -405,14 +455,15 @@ const ProjectRealBudgetCard = ({
 			icon: ReactNode;
 			inputMode?: HTMLAttributes<HTMLInputElement>['inputMode'];
 			align?: 'left' | 'right';
-			error?: boolean;
+			error?: string;
 		}) => (
 			<TextField
 				variant="standard"
 				value={value}
 				onChange={onChange}
 				placeholder={placeholder}
-				error={error}
+				error={Boolean(error)}
+				helperText={error}
 				disabled={isPending || isLoading}
 				slotProps={{
 					input: {
@@ -423,7 +474,7 @@ const ProjectRealBudgetCard = ({
 							</InputAdornment>
 						),
 					},
-					htmlInput: { inputMode, style: { textAlign: align } },
+					htmlInput: { 'aria-label': placeholder, inputMode, style: { textAlign: align } },
 				}}
 				fullWidth
 				onClick={stopGridClick}
@@ -456,13 +507,14 @@ const ProjectRealBudgetCard = ({
 								<DatePicker
 									label={`${t.common.date} *`}
 									value={date ? parseISO(date) : null}
-									onChange={(nextDate) => setDate(nextDate ? format(nextDate, 'yyyy-MM-dd') : '')}
+									onChange={(nextDate) => setDate(nextDate && isValid(nextDate) ? format(nextDate, 'yyyy-MM-dd') : '')}
 									disabled={isPending || isLoading}
 									slotProps={{
 										textField: {
 											variant: 'standard',
 											fullWidth: true,
-											error: draftErrors.date,
+											error: Boolean(draftErrors.date),
+											helperText: draftErrors.date,
 											slotProps: {
 												input: {
 													disableUnderline: true,
@@ -537,6 +589,7 @@ const ProjectRealBudgetCard = ({
 								onChange: (event) => setDescription(event.target.value),
 								placeholder: t.common.description,
 								icon: <NotesIcon fontSize="small" />,
+								error: shouldShowDraftErrors ? formik.errors.description : undefined,
 							})}
 							<AiAssistantControl value={description} onApply={setDescription} context="real_budget" compact />
 						</Stack>
@@ -669,7 +722,7 @@ const ProjectRealBudgetCard = ({
 	})();
 
 	return (
-		<Card elevation={2} sx={{ borderRadius: 2 }}>
+		<Card ref={cardRef} elevation={2} sx={{ borderRadius: 2, scrollMarginTop: 80 }}>
 			<CardContent sx={{ p: 3 }}>
 				<Stack
 					direction={{ xs: 'column', sm: 'row' }}
@@ -696,7 +749,8 @@ const ProjectRealBudgetCard = ({
 								variant="outlined"
 								size="small"
 								startIcon={<AddIcon />}
-								disabled={!canSubmit || isPending || isLoading}
+								disabled={isPending || isLoading}
+								type="button"
 								onClick={() => {
 									void handleAdd();
 								}}
@@ -783,7 +837,11 @@ const ProjectRealBudgetCard = ({
 									quickFilterProps: { debounceMs: 500 },
 								},
 							}}
-							getRowHeight={() => 64}
+							getRowHeight={(params) =>
+								params.id === 'draft-real-budget-entry' && shouldShowDraftErrors && Object.keys(formik.errors).length
+									? 'auto'
+									: 64
+							}
 							slots={{
 								noRowsOverlay: () => (
 									<Stack sx={{ height: '100%', alignItems: 'center', justifyContent: 'center' }}>
@@ -802,6 +860,9 @@ const ProjectRealBudgetCard = ({
 						/>
 					</Box>
 				</ThemeProvider>
+				{shouldShowDraftErrors && (
+					<FormValidationErrors errors={formik.errors} labels={t.rawData.fieldLabels.realBudget} />
+				)}
 			</CardContent>
 		</Card>
 	);

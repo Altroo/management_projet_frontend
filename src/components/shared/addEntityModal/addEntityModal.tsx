@@ -1,7 +1,8 @@
 'use client';
 
 import { runAsyncWithErrorHandler } from '@/utils/runWithCleanup';
-import { useState, type FC, type ReactNode } from 'react';
+import { useEffect, useRef, type FC, type ReactNode } from 'react';
+import { useFormik } from 'formik';
 import { Box, Button, Modal, Typography } from '@mui/material';
 import type { Theme } from '@mui/material/styles';
 import type { ApiErrorResponseType } from '@/types/_initTypes';
@@ -18,6 +19,7 @@ type AddEntityModalProps = {
 		data: Record<string, number | string>;
 	}) => Promise<unknown> & { unwrap?: () => Promise<unknown> };
 	onSuccess?: (newEntityId: number) => void;
+	validationError?: string;
 	buildPayload?: (name: string) => Record<string, number | string>;
 };
 
@@ -47,45 +49,54 @@ const AddEntityModal: FC<AddEntityModalProps> = ({
 	mutationFn,
 	onSuccess,
 	buildPayload,
+	validationError,
 }) => {
 	const { t } = useLanguage();
-	const [newName, setNewName] = useState('');
-	const [error, setError] = useState<string | null>(null);
-
+	const formRef = useRef<HTMLFormElement>(null);
+	const formik = useFormik({
+		initialValues: { name: '', globalError: '', category: '' },
+		validate: ({ name }) => ({
+			...(!name.trim() ? { name: `${label} ${t.validation.required}` } : {}),
+			...(validationError ? { category: validationError } : {}),
+		}),
+		onSubmit: async ({ name }, { setFieldError }) => {
+			await runAsyncWithErrorHandler(
+				async () => {
+					const request = mutationFn({ data: buildPayload ? buildPayload(name.trim()) : { name: name.trim() } });
+					const response = (typeof request.unwrap === 'function' ? await request.unwrap() : await request) as {
+						data?: { id?: number };
+						id?: number;
+					};
+					handleClose();
+					const newId = response?.data?.id ?? response?.id;
+					if (typeof newId === 'number') onSuccess?.(newId);
+				},
+				async (mutationError) => {
+					setFieldError('globalError', getMutationErrorMessage(mutationError, `${t.common.add} ${label}`));
+				},
+			);
+		},
+	});
+	const error =
+		formik.submitCount > 0
+			? [formik.errors.name, formik.errors.category, formik.errors.globalError].filter(Boolean).join(' ')
+			: '';
+	useEffect(() => {
+		if (formik.submitCount > 0 && !formik.isSubmitting && error)
+			formRef.current?.scrollTo?.({ top: 0, behavior: 'smooth' });
+	}, [formik.submitCount, formik.isSubmitting, error]);
 	const handleClose = () => {
 		setOpen(false);
-		setNewName('');
-		setError(null);
-	};
-
-	const handleSubmit = async () => {
-		if (!newName.trim()) {
-			setError(`${label} ${t.validation.required}`);
-			return;
-		}
-
-		await runAsyncWithErrorHandler(
-			async () => {
-				const request = mutationFn({ data: buildPayload ? buildPayload(newName.trim()) : { name: newName.trim() } });
-				const response = (typeof request.unwrap === 'function' ? await request.unwrap() : await request) as {
-					data?: { id?: number };
-					id?: number;
-				};
-				handleClose();
-				const newId = response?.data?.id ?? response?.id;
-				if (typeof newId === 'number') {
-					onSuccess?.(newId);
-				}
-			},
-			async (mutationError) => {
-				setError(getMutationErrorMessage(mutationError, `${t.common.add} ${label}`));
-			},
-		);
+		formik.resetForm();
 	};
 
 	return (
 		<Modal open={open} onClose={handleClose} disableRestoreFocus>
 			<Box
+				component="form"
+				ref={formRef}
+				noValidate
+				onSubmit={formik.handleSubmit}
 				sx={{
 					p: 3,
 					bgcolor: 'background.paper',
@@ -104,11 +115,8 @@ const AddEntityModal: FC<AddEntityModalProps> = ({
 					id={`new_${label}`}
 					type="text"
 					label={label}
-					value={newName}
-					onChange={(event) => {
-						setNewName(event.target.value);
-						if (error) setError(null);
-					}}
+					value={formik.values.name}
+					onChange={formik.handleChange('name')}
 					error={Boolean(error)}
 					helperText={error ?? ''}
 					fullWidth
@@ -118,7 +126,7 @@ const AddEntityModal: FC<AddEntityModalProps> = ({
 				/>
 				<Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 2, gap: 1 }}>
 					<Button onClick={handleClose}>{t.common.cancel}</Button>
-					<Button variant="contained" onClick={handleSubmit}>
+					<Button variant="contained" type="submit" disabled={formik.isSubmitting}>
 						{t.common.add}
 					</Button>
 				</Box>

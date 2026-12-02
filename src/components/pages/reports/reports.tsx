@@ -20,7 +20,7 @@ import { CalendarMonth as CalendarMonthIcon, PictureAsPdf as PictureAsPdfIcon } 
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
-import { format, parseISO } from 'date-fns';
+import { format, parseISO, isValid } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import type { SessionProps } from '@/types/_initTypes';
 import type { ProjectListType } from '@/types/projectTypes';
@@ -184,7 +184,7 @@ const ReportsClient: FC<SessionProps> = ({ session }) => {
 											<DatePicker
 												label={t.reports.startDate}
 												value={dateFrom ? parseISO(dateFrom) : null}
-												onChange={(value) => setDateFrom(value ? format(value, 'yyyy-MM-dd') : '')}
+												onChange={(value) => setDateFrom(value && isValid(value) ? format(value, 'yyyy-MM-dd') : '')}
 												slotProps={{
 													textField: {
 														size: 'small',
@@ -204,7 +204,7 @@ const ReportsClient: FC<SessionProps> = ({ session }) => {
 											<DatePicker
 												label={t.reports.endDate}
 												value={dateTo ? parseISO(dateTo) : null}
-												onChange={(value) => setDateTo(value ? format(value, 'yyyy-MM-dd') : '')}
+												onChange={(value) => setDateTo(value && isValid(value) ? format(value, 'yyyy-MM-dd') : '')}
 												slotProps={{
 													textField: {
 														size: 'small',
@@ -263,10 +263,17 @@ const ReportsClient: FC<SessionProps> = ({ session }) => {
 								<PrimaryLoadingButton
 									buttonText={t.reports.generate}
 									loading={isGenerating}
-									active={Boolean(token && periodIsValid && !isGenerating)}
+									active={Boolean(token && !isGenerating)}
 									type="button"
 									startIcon={<PictureAsPdfIcon />}
-									onClick={() => setShowLanguageModal(true)}
+									onClick={() => {
+										if (!periodIsValid) {
+											onError(t.reports.invalidPeriod);
+											window.scrollTo({ top: 0, behavior: 'smooth' });
+											return;
+										}
+										setShowLanguageModal(true);
+									}}
 									cssClass={Styles.submitButton}
 								/>
 							</Box>

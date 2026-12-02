@@ -173,13 +173,19 @@ describe('ReportsClient', () => {
 		expect(await screen.findByText('Model unavailable')).toBeInTheDocument();
 	});
 
-	it('blocks generation when the start date is after the end date', () => {
+	it('explains an invalid period on click without starting generation', async () => {
+		jest.spyOn(window, 'scrollTo').mockImplementation(() => {});
 		render(<ReportsClient />);
 		fireEvent.change(screen.getByLabelText('Date de début'), { target: { value: '2026-04-02' } });
 		fireEvent.change(screen.getByLabelText('Date de fin'), { target: { value: '2026-04-01' } });
 
 		expect(screen.getByText('Période invalide')).toBeInTheDocument();
-		expect(screen.getByRole('button', { name: 'Générer le PDF' })).toBeDisabled();
+		const button = screen.getByRole('button', { name: 'Générer le PDF' });
+		expect(button).toBeEnabled();
+		fireEvent.click(button);
+		expect(window.scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
+		expect(downloadFileBlob).not.toHaveBeenCalled();
+		await act(async () => {});
 	});
 
 	it('defaults all projects to the earliest project start date and keeps it editable', async () => {

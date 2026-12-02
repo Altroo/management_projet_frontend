@@ -17,6 +17,7 @@ jest.mock('@/utils/hooks', () => ({
 	__esModule: true,
 	useLanguage: () => ({
 		t: {
+			validation: { required: 'Required' },
 			common: {
 				add: 'Ajouter',
 				update: 'Modifier',
@@ -59,15 +60,18 @@ jest.mock('@/components/formikElements/customTextInput/customTextInput', () => (
 		value,
 		onChange,
 		label,
+		helperText,
 	}: {
 		id: string;
 		value: string;
 		onChange: (e: ChangeEvent<HTMLInputElement>) => void;
 		label: string;
+		helperText?: string;
 	}) => (
 		<label>
 			{label}
 			<input data-testid={id} value={value} onChange={onChange} />
+			<span>{helperText}</span>
 		</label>
 	),
 }));
@@ -160,4 +164,27 @@ describe('EntityCrudControls', () => {
 			expect(screen.queryByTestId('action-modal')).not.toBeInTheDocument();
 		});
 	});
+});
+
+test('clearing an entity name leaves Update enabled and blocks invalid edits', async () => {
+	const editEntity = jest.fn(() => createMutationResult({}));
+	render(
+		<EntityCrudControls
+			label="catégorie"
+			icon={null}
+			inputTheme={createTheme()}
+			selectedItem={{ code: '12', value: 'Materials' }}
+			addEntity={jest.fn()}
+			editEntity={editEntity}
+			deleteEntity={jest.fn()}
+			onAddSuccess={jest.fn()}
+		/>,
+	);
+	fireEvent.click(screen.getByTitle('Modifier'));
+	fireEvent.change(screen.getByTestId('edit_catégorie'), { target: { value: '' } });
+	const update = screen.getByRole('button', { name: 'Modifier' });
+	expect(update).toBeEnabled();
+	fireEvent.click(update);
+	await waitFor(() => expect(screen.getByText('Required')).toBeInTheDocument());
+	expect(editEntity).not.toHaveBeenCalled();
 });

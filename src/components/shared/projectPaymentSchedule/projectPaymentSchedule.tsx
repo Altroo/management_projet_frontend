@@ -1,7 +1,11 @@
 'use client';
 
+import { useFormik } from 'formik';
+import { toFormikValidate } from 'zod-formik-adapter';
+import { paymentScheduleDraftSchema } from '@/utils/formValidationSchemas';
+import FormValidationErrors from '@/components/shared/formValidationErrors/formValidationErrors';
 import { runWithCleanup } from '@/utils/runWithCleanup';
-import { useState, type Dispatch, type FC, type SetStateAction } from 'react';
+import { useState, useRef, type Dispatch, type FC, type SetStateAction } from 'react';
 import {
 	Box,
 	Button,
@@ -77,7 +81,7 @@ export const buildPaymentSchedulePayload = (
 ): Omit<PaymentScheduleFormValues, 'globalError'> => ({
 	project: projectId,
 	due_date: schedule.due_date,
-	expected_amount: schedule.expected_amount,
+	expected_amount: schedule.expected_amount.replace(',', '.'),
 	description: schedule.description.trim(),
 	notes: schedule.notes ?? '',
 });
@@ -93,10 +97,19 @@ const ProjectPaymentScheduleCard: FC<ProjectPaymentScheduleCardProps> = ({
 	const { data = [], isLoading } = useGetPaymentSchedulesQuery({ project: projectId }, { skip: !projectId });
 	const [createSchedule] = useCreatePaymentScheduleMutation();
 	const [deleteSchedule] = useDeletePaymentScheduleMutation();
-	const [dueDate, setDueDate] = useState('');
-	const [expectedAmount, setExpectedAmount] = useState('');
-	const [description, setDescription] = useState('');
-	const [notes, setNotes] = useState('');
+	const formik = useFormik({
+		initialValues: { due_date: '', expected_amount: '', description: '', notes: '' },
+		validate: toFormikValidate(paymentScheduleDraftSchema),
+		onSubmit: () => {},
+	});
+	const { due_date: dueDate, expected_amount: expectedAmount, description, notes } = formik.values;
+	const setDueDate = (value: string) => void formik.setFieldValue('due_date', value);
+	const setExpectedAmount = (value: string) => void formik.setFieldValue('expected_amount', value);
+	const setDescription = (value: string) => void formik.setFieldValue('description', value);
+	const setNotes = (value: string) => void formik.setFieldValue('notes', value);
+	const [validationAttempted, setValidationAttempted] = useState(false);
+	const cardRef = useRef<HTMLDivElement>(null);
+	const submissionLock = useRef(false);
 	const [isPending, setIsPending] = useState(false);
 	const [paginationModel, setPaginationModel] = useDataGridPagination(5, 'payment_schedule');
 
@@ -106,7 +119,6 @@ const ProjectPaymentScheduleCard: FC<ProjectPaymentScheduleCardProps> = ({
 		(a, b) => a.due_date.localeCompare(b.due_date) || a.id.localeCompare(b.id),
 	);
 
-	const canSubmit = dueDate && expectedAmount && description.trim();
 	const hasRows = sortedRows.length > 0 || sortedQueuedRows.length > 0;
 
 	const gridRows = (() => {
@@ -138,50 +150,67 @@ const ProjectPaymentScheduleCard: FC<ProjectPaymentScheduleCardProps> = ({
 	})();
 
 	const resetFields = () => {
-		setDueDate('');
-		setExpectedAmount('');
-		setDescription('');
-		setNotes('');
+		formik.resetForm();
+		setValidationAttempted(false);
+	};
+	const showValidationFailure = () => {
+		onError(t.users.fixValidationErrors);
+		cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 	};
 
 	const handleAdd = async () => {
-		if (!canSubmit || !editable) return;
-
-		if (!projectId) {
-			setQueuedSchedules?.((current) => [
-				...current,
-				{
-					id: makeQueuedScheduleId(),
-					due_date: dueDate,
-					expected_amount: expectedAmount,
-					description: description.trim(),
-					notes,
-				},
-			]);
-			resetFields();
-			return;
-		}
-
-		setIsPending(true);
+		if (!editable || isPending || isLoading || submissionLock.current) return;
+		submissionLock.current = true;
 		await runWithCleanup(
 			async () => {
-				try {
-					await createSchedule({
-						data: buildPaymentSchedulePayload(projectId, {
+				setValidationAttempted(true);
+				const errors = await formik.validateForm();
+				if (Object.keys(errors).length) {
+					showValidationFailure();
+					return;
+				}
+
+				if (!projectId) {
+					setQueuedSchedules?.((current) => [
+						...current,
+						{
+							id: makeQueuedScheduleId(),
 							due_date: dueDate,
 							expected_amount: expectedAmount,
-							description,
+							description: description.trim(),
 							notes,
-						}),
-					}).unwrap();
+						},
+					]);
 					resetFields();
-					onSuccess(t.paymentSchedules.scheduleAddedSuccess);
-				} catch (err) {
-					onError(extractApiErrorMessage(err, t.paymentSchedules.scheduleAddError));
+					return;
 				}
+
+				setIsPending(true);
+				await runWithCleanup(
+					async () => {
+						try {
+							await createSchedule({
+								data: buildPaymentSchedulePayload(projectId, {
+									due_date: dueDate,
+									expected_amount: expectedAmount,
+									description,
+									notes,
+								}),
+							}).unwrap();
+							resetFields();
+							onSuccess(t.paymentSchedules.scheduleAddedSuccess);
+						} catch (err) {
+							formik.setFieldError('globalError', extractApiErrorMessage(err, t.paymentSchedules.scheduleAddError));
+							showValidationFailure();
+						}
+					},
+					() => {
+						setIsPending(false);
+					},
+				);
 			},
 			() => {
-				setIsPending(false);
+				submissionLock.current = false;
 			},
 		);
 	};
@@ -335,7 +364,7 @@ const ProjectPaymentScheduleCard: FC<ProjectPaymentScheduleCardProps> = ({
 	];
 
 	return (
-		<Card elevation={2} sx={{ borderRadius: 2 }}>
+		<Card ref={cardRef} elevation={2} sx={{ borderRadius: 2, scrollMarginTop: 80 }}>
 			<CardContent sx={{ p: 3 }}>
 				<Stack
 					direction={{ xs: 'column', sm: 'row' }}
@@ -366,6 +395,8 @@ const ProjectPaymentScheduleCard: FC<ProjectPaymentScheduleCardProps> = ({
 							type="date"
 							label={t.common.dueDate}
 							value={dueDate}
+							error={validationAttempted && Boolean(formik.errors.due_date)}
+							helperText={validationAttempted ? formik.errors.due_date : undefined}
 							onChange={(event) => setDueDate(event.target.value)}
 							slotProps={{ inputLabel: { shrink: true } }}
 							fullWidth
@@ -374,6 +405,8 @@ const ProjectPaymentScheduleCard: FC<ProjectPaymentScheduleCardProps> = ({
 							size="small"
 							label={t.common.expectedAmount}
 							value={expectedAmount}
+							error={validationAttempted && Boolean(formik.errors.expected_amount)}
+							helperText={validationAttempted ? formik.errors.expected_amount : undefined}
 							onChange={(event) => {
 								if (/^(0|[1-9]\d*)?([.,]\d*)?$/.test(event.target.value)) setExpectedAmount(event.target.value);
 							}}
@@ -385,6 +418,8 @@ const ProjectPaymentScheduleCard: FC<ProjectPaymentScheduleCardProps> = ({
 								size="small"
 								label={t.common.description}
 								value={description}
+								error={validationAttempted && Boolean(formik.errors.description)}
+								helperText={validationAttempted ? formik.errors.description : undefined}
 								onChange={(event) => setDescription(event.target.value)}
 								fullWidth
 							/>
@@ -395,6 +430,8 @@ const ProjectPaymentScheduleCard: FC<ProjectPaymentScheduleCardProps> = ({
 								size="small"
 								label={t.common.notes}
 								value={notes}
+								error={validationAttempted && Boolean(formik.errors.notes)}
+								helperText={validationAttempted ? formik.errors.notes : undefined}
 								onChange={(event) => setNotes(event.target.value)}
 								fullWidth
 							/>
@@ -403,7 +440,8 @@ const ProjectPaymentScheduleCard: FC<ProjectPaymentScheduleCardProps> = ({
 						<Button
 							variant="contained"
 							startIcon={<AddIcon />}
-							disabled={!canSubmit || isPending || isLoading}
+							disabled={isPending || isLoading}
+							type="button"
 							onClick={handleAdd}
 							sx={{ whiteSpace: 'nowrap', minWidth: { xs: '100%', md: 190 } }}
 						>
@@ -442,6 +480,9 @@ const ProjectPaymentScheduleCard: FC<ProjectPaymentScheduleCardProps> = ({
 						/>
 					</Box>
 				</ThemeProvider>
+				{validationAttempted && (
+					<FormValidationErrors errors={formik.errors} labels={t.rawData.fieldLabels.paymentSchedule} />
+				)}
 			</CardContent>
 		</Card>
 	);

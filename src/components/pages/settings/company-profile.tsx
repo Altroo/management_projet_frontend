@@ -1,14 +1,10 @@
 'use client';
 
+import { useFormik, type FormikErrors } from 'formik';
+import { z } from 'zod';
+import FormValidationErrors from '@/components/shared/formValidationErrors/formValidationErrors';
 import { runAsyncWithErrorHandler } from '@/utils/runWithCleanup';
-import {
-	useState,
-	type ChangeEvent,
-	type FC,
-	type HTMLInputTypeAttribute,
-	type ReactNode,
-	type SubmitEvent,
-} from 'react';
+import { useState, useEffect, type FC, type HTMLInputTypeAttribute, type ReactNode } from 'react';
 import {
 	AccountBalance as AccountBalanceIcon,
 	Badge as BadgeIcon,
@@ -69,32 +65,54 @@ const CompanyProfileForm: FC<{ profile: CompanyProfileType }> = ({ profile }) =>
 	const { t } = useLanguage();
 	const { onSuccess, onError } = useToast();
 	const [updateCompanyProfile, { isLoading: isSaving }] = useUpdateCompanyProfileMutation();
-	const [fields, setFields] = useState<CompanyFields>(() => profileFields(profile));
 	const [logo, setLogo] = useState<string | ArrayBuffer | null>(profile.logo_url);
 	const [croppedLogo, setCroppedLogo] = useState<string | ArrayBuffer | null>(profile.logo_cropped_url);
 
-	const setField = (name: CompanyFieldName) => (event: ChangeEvent<HTMLInputElement>) => {
-		setFields((current) => ({ ...current, [name]: event.target.value }));
-	};
-
-	const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
-		event.preventDefault();
-		const formData = new FormData();
-		Object.entries(fields).forEach(([key, value]) => formData.append(key, value));
-		await runAsyncWithErrorHandler(
-			async () => {
-				if (isNewImage(logo)) formData.append('logo', imageFileFromDataUrl(logo, 'company-logo.png'));
-				if (isNewImage(croppedLogo)) {
-					formData.append('logo_cropped', imageFileFromDataUrl(croppedLogo, 'company-logo-cropped.png'));
-				}
-				if (!logo && (profile.logo_url || profile.logo_cropped_url)) formData.append('remove_logo', 'true');
-				await updateCompanyProfile(formData).unwrap();
-				onSuccess(t.companyProfile.saveSuccess);
-			},
-			async (updateError) => {
-				onError(extractApiErrorMessage(updateError, t.companyProfile.saveError));
-			},
-		);
+	const cropReady = !isNewImage(logo) || isNewImage(croppedLogo);
+	const formik = useFormik({
+		initialValues: { ...profileFields(profile), globalError: '', logo: '' },
+		validate: (values) => {
+			const errors: FormikErrors<typeof values> = {};
+			if (!values.raison_sociale.trim()) errors.raison_sociale = t.validation.required;
+			if (values.email && !z.email().safeParse(values.email).success) errors.email = t.validation.emailInvalid;
+			if (values.site_web && !z.url().safeParse(values.site_web).success) errors.site_web = t.validation.urlInvalid;
+			if (!cropReady) errors.logo = t.validation.cropRequired;
+			return errors;
+		},
+		onSubmit: async (values, { setFieldError }) => {
+			const formData = new FormData();
+			Object.entries(values)
+				.filter(([key]) => key !== 'globalError' && key !== 'logo')
+				.forEach(([key, value]) => formData.append(key, value));
+			await runAsyncWithErrorHandler(
+				async () => {
+					if (isNewImage(logo)) formData.append('logo', imageFileFromDataUrl(logo, 'company-logo.png'));
+					if (isNewImage(croppedLogo)) {
+						formData.append('logo_cropped', imageFileFromDataUrl(croppedLogo, 'company-logo-cropped.png'));
+					}
+					if (!logo && (profile.logo_url || profile.logo_cropped_url)) formData.append('remove_logo', 'true');
+					await updateCompanyProfile(formData).unwrap();
+					onSuccess(t.companyProfile.saveSuccess);
+				},
+				async (updateError) => {
+					const message = extractApiErrorMessage(updateError, t.companyProfile.saveError);
+					setFieldError('globalError', message);
+					onError(message);
+					window.scrollTo({ top: 0, behavior: 'smooth' });
+				},
+			);
+		},
+	});
+	const fields = formik.values;
+	const hasErrors = Object.keys(formik.errors).length > 0;
+	useEffect(() => {
+		if (formik.submitCount > 0 && !formik.isSubmitting && hasErrors) window.scrollTo({ top: 0, behavior: 'smooth' });
+	}, [formik.submitCount, formik.isSubmitting, hasErrors]);
+	const errorLabels = {
+		raison_sociale: t.companyProfile.name,
+		email: t.companyProfile.email,
+		site_web: t.companyProfile.website,
+		logo: t.companyProfile.logo,
 	};
 
 	const field = (
@@ -110,7 +128,9 @@ const CompanyProfileForm: FC<{ profile: CompanyProfileType }> = ({ profile }) =>
 			size="small"
 			label={label}
 			value={fields[name]}
-			onChange={setField(name)}
+			onChange={formik.handleChange(name)}
+			error={formik.submitCount > 0 && Boolean(formik.errors[name])}
+			helperText={formik.submitCount > 0 ? formik.errors[name] : undefined}
 			fullWidth
 			required={options.required}
 			multiline={options.multiline}
@@ -131,11 +151,10 @@ const CompanyProfileForm: FC<{ profile: CompanyProfileType }> = ({ profile }) =>
 		</>
 	);
 
-	const cropReady = !isNewImage(logo) || isNewImage(croppedLogo);
-
 	return (
-		<form onSubmit={handleSubmit}>
+		<form noValidate onSubmit={formik.handleSubmit}>
 			<Stack spacing={3}>
+				{formik.submitCount > 0 && <FormValidationErrors errors={formik.errors} labels={errorLabels} />}
 				<Card elevation={2} sx={{ borderRadius: 2 }}>
 					<CardContent sx={{ p: 3 }}>
 						{sectionTitle(<BusinessIcon color="primary" />, t.companyProfile.identity)}
@@ -184,11 +203,12 @@ const CompanyProfileForm: FC<{ profile: CompanyProfileType }> = ({ profile }) =>
 					</CardContent>
 				</Card>
 
+				{formik.submitCount > 0 && <FormValidationErrors errors={formik.errors} labels={errorLabels} />}
 				<Box sx={{ display: 'flex', justifyContent: 'flex-end', pt: 2 }}>
 					<PrimaryLoadingButton
 						buttonText={t.common.save}
 						loading={isSaving}
-						active={!isSaving && Boolean(fields.raison_sociale.trim()) && cropReady}
+						active={!isSaving && !formik.isSubmitting}
 						type="submit"
 						startIcon={<SaveIcon />}
 						cssClass={Styles.submitButton}

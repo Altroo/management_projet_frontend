@@ -50,6 +50,7 @@ jest.mock('@/utils/hooks', () => ({
 	useToast: () => ({ onSuccess, onError: jest.fn() }),
 	useLanguage: () => ({
 		t: {
+			...jest.requireActual('@/translations/fr').fr,
 			common: { save: 'Enregistrer' },
 			companyProfile: {
 				title: 'Profil société',
@@ -99,4 +100,17 @@ describe('CompanyProfileClient', () => {
 		expect(formData.get('adresse')).toBe('Casablanca');
 		await waitFor(() => expect(onSuccess).toHaveBeenCalledWith('Profil enregistré'));
 	});
+});
+
+test('blank company name keeps Save enabled and shows Formik errors without saving', async () => {
+	jest.clearAllMocks();
+	jest.spyOn(window, 'scrollTo').mockImplementation(() => {});
+	render(<CompanyProfileClient />);
+	fireEvent.change(screen.getByRole('textbox', { name: 'Raison sociale' }), { target: { value: '' } });
+	const save = screen.getByRole('button', { name: 'Enregistrer' });
+	expect(save).toBeEnabled();
+	fireEvent.click(save);
+	await waitFor(() => expect(screen.getAllByText('Ce champ est obligatoire.').length).toBeGreaterThan(0));
+	expect(updateCompanyProfile).not.toHaveBeenCalled();
+	expect(window.scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
 });

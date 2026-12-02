@@ -406,8 +406,11 @@ const FormikContent: FC<{ token?: string; id?: number }> = ({ token, id }) => {
 													})
 												}
 												deleteEntity={deleteExpenseSubCategory}
-												addDisabled={!formik.values.category}
-												disabled={!formik.values.category}
+												addValidationError={
+													!formik.values.category
+														? `${t.rawData.fieldLabels.expense.category}: ${t.validation.required}`
+														: undefined
+												}
 												buildAddPayload={(name) => ({ name, category: Number(formik.values.category) })}
 												buildEditPayload={(name) => ({ name, category: Number(formik.values.category) })}
 												onAddSuccess={(value) => void formik.setFieldValue('sous_categorie', value)}

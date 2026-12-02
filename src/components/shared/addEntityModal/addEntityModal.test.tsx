@@ -185,3 +185,27 @@ describe('AddEntityModal', () => {
 		});
 	});
 });
+
+test('missing parent category explains the requirement and never posts category zero', async () => {
+	const mutationFn = jest.fn(() => createMutationResult({ id: 3 }));
+	render(
+		<AddEntityModal
+			open
+			setOpen={jest.fn()}
+			label="Sous-catégorie"
+			icon={null}
+			inputTheme={createTheme()}
+			mutationFn={mutationFn}
+			validationError="Catégorie: is required"
+		/>,
+	);
+	fireEvent.change(screen.getByTestId('new_Sous-catégorie'), { target: { value: 'Supplies' } });
+	const add = screen.getByRole('button', { name: 'Ajouter' });
+	expect(add).toBeEnabled();
+	fireEvent.click(add);
+	await waitFor(() =>
+		expect(screen.getByTestId('new_Sous-catégorie-helper')).toHaveTextContent('Catégorie: is required'),
+	);
+	expect(mutationFn).not.toHaveBeenCalled();
+	expect(add).toBeEnabled();
+});

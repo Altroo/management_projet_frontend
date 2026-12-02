@@ -89,6 +89,7 @@ const FormikContent: FC<FormikContentProps> = ({ token, id }) => {
 	const [queuedAttachments, setQueuedAttachments] = useState<QueuedAttachment[]>([]);
 	const [queuedRealBudgetEntries, setQueuedRealBudgetEntries] = useState<QueuedRealBudgetEntry[]>([]);
 	const [realBudgetDraftState, setRealBudgetDraftState] = useState({ hasInput: false, isComplete: false });
+	const [realBudgetErrors, setRealBudgetErrors] = useState<Record<string, string>>({});
 	const realBudgetCardRef = useRef<ProjectRealBudgetCardHandle>(null);
 
 	const handleRealBudgetDraftStateChange = (nextState: { hasInput: boolean; isComplete: boolean }) => {
@@ -201,10 +202,11 @@ const FormikContent: FC<FormikContentProps> = ({ token, id }) => {
 		!isEditMode && queuedRealBudgetEntries.length === 0 && !realBudgetDraftState.isComplete;
 	const validationEntries = [
 		...(Object.entries(formik.errors).filter(([k]) => k !== 'globalError') as [string, string][]),
+		...Object.entries(realBudgetErrors).map(([key, message]) => [`real_budget.${key}`, message] as [string, string]),
 		...(hasRealBudgetValidationError ? ([['real_budget', t.validation.required]] as [string, string][]) : []),
 	];
 	const hasValidationErrors = validationEntries.length > 0;
-	const showValidationAlert = hasValidationErrors && validationAttempted;
+	const showValidationAlert = hasValidationErrors && (validationAttempted || Object.keys(realBudgetErrors).length > 0);
 
 	const isLoading = isCreateLoading || isUpdateLoading || isPending;
 
@@ -225,7 +227,11 @@ const FormikContent: FC<FormikContentProps> = ({ token, id }) => {
 	};
 
 	const getValidationLabel = (key: string) =>
-		key === 'real_budget' ? t.realBudget.title : getLabelForKey(t.rawData.fieldLabels.project, key);
+		key.startsWith('real_budget.')
+			? `${t.realBudget.title} — ${key === 'real_budget.globalError' ? t.errors.errorOccurred : getLabelForKey(t.rawData.fieldLabels.realBudget, key.slice(12))}`
+			: key === 'real_budget'
+				? t.realBudget.title
+				: getLabelForKey(t.rawData.fieldLabels.project, key);
 
 	return (
 		<LocalizationProvider dateAdapter={AdapterDateFns} adapterLocale={fr}>
@@ -607,6 +613,7 @@ const FormikContent: FC<FormikContentProps> = ({ token, id }) => {
 							queuedEntries={queuedRealBudgetEntries}
 							setQueuedEntries={setQueuedRealBudgetEntries}
 							onDraftStateChange={handleRealBudgetDraftStateChange}
+							onValidationErrorsChange={setRealBudgetErrors}
 						/>
 
 						<Box sx={{ display: 'flex', justifyContent: 'flex-end', pt: 2 }}>
