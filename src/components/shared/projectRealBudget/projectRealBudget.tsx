@@ -65,6 +65,7 @@ import { useLanguage, useToast } from '@/utils/hooks';
 import AiAssistantControl from '@/components/shared/aiAssistantControl/aiAssistantControl';
 
 const inputTheme = textInputTheme();
+const draftDateFormat = 'dd/MM/y';
 
 export type QueuedRealBudgetEntry = {
 	id: string;
@@ -425,6 +426,8 @@ const ProjectRealBudgetCard = ({
 	};
 
 	const columns: GridColDef<RealBudgetGridRow>[] = (() => {
+		const draftDate = date ? parseISO(date) : null;
+		const formattedDraftDate = draftDate && isValid(draftDate) ? format(draftDate, draftDateFormat) : '';
 		const gridPlainInputSx = {
 			'& .MuiInputBase-root': {
 				fontFamily: 'Poppins',
@@ -495,7 +498,7 @@ const ProjectRealBudgetCard = ({
 		return [
 			{
 				field: 'date',
-				valueFormatter: (value: string, row: RealBudgetGridRow) => formatDate((row.isDraft ? date : value) || null),
+				valueFormatter: (value: string, row: RealBudgetGridRow) => row.isDraft ? formattedDraftDate : formatDate(value || null),
 				headerName: t.common.date,
 				minWidth: 150,
 				flex: 0.8,
@@ -507,7 +510,8 @@ const ProjectRealBudgetCard = ({
 							<ThemeProvider theme={inputTheme}>
 								<DatePicker
 									label={`${t.common.date} *`}
-									value={date ? parseISO(date) : null}
+									format={draftDateFormat}
+									value={draftDate}
 									onChange={(nextDate) => setDate(nextDate && isValid(nextDate) ? format(nextDate, 'yyyy-MM-dd') : '')}
 									disabled={isPending || isLoading}
 									slotProps={{
