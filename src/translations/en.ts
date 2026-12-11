@@ -72,6 +72,9 @@ export const en: TranslationDictionary = {
 		bulkDeleteQuotes: (n: number) => `Delete ${n} quotes`,
 	},
 	common: {
+		downloadGridCsv: 'Download CSV',
+		downloadGridExcel: 'Download Excel',
+		gridExportError: 'Could not download the file.',
 		yes: 'Yes',
 		no: 'No',
 		save: 'Save',

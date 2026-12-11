@@ -193,6 +193,7 @@ const ProjectsListClient: FC<SessionProps> = ({ session }) => {
 		},
 		{
 			field: 'budget_total',
+			valueFormatter: (value: string | number) => Number(value).toLocaleString('fr-MA') + ' MAD',
 			headerName: t.projects.budget,
 			flex: 0.9,
 			minWidth: 110,
@@ -207,6 +208,7 @@ const ProjectsListClient: FC<SessionProps> = ({ session }) => {
 		},
 		{
 			field: 'date_debut',
+			valueFormatter: (value: string | null) => formatDate(value),
 			headerName: t.projects.dateDebut,
 			flex: 0.9,
 			minWidth: 110,
@@ -221,6 +223,7 @@ const ProjectsListClient: FC<SessionProps> = ({ session }) => {
 		},
 		{
 			field: 'date_fin',
+			valueFormatter: (value: string | null) => formatDate(value),
 			headerName: t.projects.dateFin,
 			flex: 0.9,
 			minWidth: 110,
@@ -248,6 +251,7 @@ const ProjectsListClient: FC<SessionProps> = ({ session }) => {
 		},
 		{
 			field: 'created_by_user_name',
+			valueFormatter: (value: string | null) => value ?? '—',
 			headerName: t.common.createdBy,
 			flex: 1,
 			minWidth: 100,

@@ -1,5 +1,6 @@
 'use client';
 
+import { ExportableDataGrid } from '@/components/shared/gridExport/exportableDataGrid';
 import { useFormik } from 'formik';
 import { toFormikValidate } from 'zod-formik-adapter';
 import { paymentScheduleDraftSchema } from '@/utils/formValidationSchemas';
@@ -24,7 +25,6 @@ import { ThemeProvider } from '@/providers/scopedThemeProvider';
 import { Add as AddIcon, Delete as DeleteIcon, EventAvailable as EventAvailableIcon } from '@mui/icons-material';
 import type { GridColDef, GridRenderCellParams } from '@mui/x-data-grid';
 import { useDataGridPagination } from '@/components/shared/paginatedDataGrid/useDataGridPagination';
-import { DataGrid } from '@mui/x-data-grid';
 import { frFR } from '@mui/x-data-grid/locales';
 import {
 	useCreatePaymentScheduleMutation,
@@ -240,6 +240,7 @@ const ProjectPaymentScheduleCard: FC<ProjectPaymentScheduleCardProps> = ({
 	const columns: GridColDef<ScheduleGridRow>[] = [
 		{
 			field: 'due_date',
+			valueFormatter: (value: string | null) => formatDate(value),
 			headerName: t.common.dueDate,
 			minWidth: 130,
 			flex: 0.8,
@@ -247,6 +248,7 @@ const ProjectPaymentScheduleCard: FC<ProjectPaymentScheduleCardProps> = ({
 		},
 		{
 			field: 'description',
+			valueFormatter: (value: string, row: ScheduleGridRow) => [value, row.notes, row.isQueued && t.paymentSchedules.pendingSave].filter(Boolean).join('\n'),
 			headerName: t.common.description,
 			minWidth: 220,
 			flex: 1.4,
@@ -270,6 +272,7 @@ const ProjectPaymentScheduleCard: FC<ProjectPaymentScheduleCardProps> = ({
 		},
 		{
 			field: 'expected_amount',
+			valueFormatter: (value: string) => formatMoney(value),
 			headerName: t.common.expectedAmount,
 			minWidth: 150,
 			flex: 0.9,
@@ -279,6 +282,7 @@ const ProjectPaymentScheduleCard: FC<ProjectPaymentScheduleCardProps> = ({
 		},
 		{
 			field: 'actual_amount',
+			valueFormatter: (value: string, row: ScheduleGridRow) => row.isQueued ? '-' : formatMoney(value),
 			headerName: t.common.actualAmount,
 			minWidth: 140,
 			flex: 0.85,
@@ -289,6 +293,7 @@ const ProjectPaymentScheduleCard: FC<ProjectPaymentScheduleCardProps> = ({
 		},
 		{
 			field: 'expected_cumulative',
+			valueFormatter: (value: string, row: ScheduleGridRow) => row.isQueued ? '-' : formatMoney(value),
 			headerName: t.paymentSchedules.expectedCumulative,
 			minWidth: 150,
 			flex: 0.9,
@@ -299,6 +304,7 @@ const ProjectPaymentScheduleCard: FC<ProjectPaymentScheduleCardProps> = ({
 		},
 		{
 			field: 'actual_cumulative',
+			valueFormatter: (value: string, row: ScheduleGridRow) => row.isQueued ? '-' : formatMoney(value),
 			headerName: t.paymentSchedules.actualCumulative,
 			minWidth: 145,
 			flex: 0.9,
@@ -309,6 +315,7 @@ const ProjectPaymentScheduleCard: FC<ProjectPaymentScheduleCardProps> = ({
 		},
 		{
 			field: 'variance',
+			valueFormatter: (value: string, row: ScheduleGridRow) => row.isQueued ? '-' : formatMoney(value),
 			headerName: t.common.variance,
 			minWidth: 130,
 			flex: 0.8,
@@ -454,7 +461,7 @@ const ProjectPaymentScheduleCard: FC<ProjectPaymentScheduleCardProps> = ({
 
 				<ThemeProvider theme={getDefaultTheme()}>
 					<Box sx={{ width: '100%', height: hasRows ? 430 : 320 }}>
-						<DataGrid<ScheduleGridRow>
+						<ExportableDataGrid<ScheduleGridRow>
 							rows={gridRows}
 							columns={columns}
 							loading={isLoading}

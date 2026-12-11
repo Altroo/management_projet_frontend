@@ -1,5 +1,6 @@
 'use client';
 
+import { ExportableDataGrid } from '@/components/shared/gridExport/exportableDataGrid';
 import { useState, type FC } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -26,7 +27,7 @@ import {
 	InfoOutlined,
 	LinkOff,
 } from '@mui/icons-material';
-import { DataGrid, type GridColDef } from '@mui/x-data-grid';
+import { type GridColDef } from '@mui/x-data-grid';
 import { frFR, enUS } from '@mui/x-data-grid/locales';
 import type { EstimateCategoryType, EstimateSummaryType } from '@/types/projectTypes';
 import { useGetProjectDashboardQuery } from '@/store/services/project';
@@ -73,6 +74,7 @@ const ProjectEstimateBudget: FC<{ projectId: number; summary?: EstimateSummaryTy
 			minWidth: field === 'estimated' ? 225 : 180,
 			type: 'number' as const,
 			valueGetter: (value: string | number) => Number(value),
+			valueFormatter: (value: number) => money(value ?? 0),
 			renderCell: (params: { value?: number; row: EstimateCategoryType }) => (
 				<Typography
 					variant="body2"
@@ -205,7 +207,7 @@ const ProjectEstimateBudget: FC<{ projectId: number; summary?: EstimateSummaryTy
 								<Divider />
 								<ThemeProvider theme={getDefaultTheme()}>
 									<Box sx={{ width: '100%', height: rows.length ? 430 : 320 }}>
-										<DataGrid<EstimateCategoryType>
+										<ExportableDataGrid<EstimateCategoryType>
 											rows={rows}
 											columns={columns}
 											loading={isLoading}

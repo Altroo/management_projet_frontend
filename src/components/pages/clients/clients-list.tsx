@@ -149,6 +149,7 @@ const ClientsListClient: FC<SessionProps> = ({ session }) => {
 		{ field: 'ville', headerName: t.common.city, flex: 0.9, minWidth: 130 },
 		{
 			field: 'total_encaisse',
+			valueFormatter: (value: number) => Number(value).toLocaleString('fr-MA'),
 			headerName: t.clients.totalReceived,
 			flex: 0.9,
 			minWidth: 120,

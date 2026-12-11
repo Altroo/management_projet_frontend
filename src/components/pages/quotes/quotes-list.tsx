@@ -279,6 +279,7 @@ const QuotesListClient: FC<SessionProps> = ({ session }) => {
 		{ field: 'number', headerName: t.quotes.number, minWidth: 150 },
 		{
 			field: 'status',
+			valueFormatter: (value: keyof typeof t.quotes) => t.quotes[value] ?? value,
 			headerName: t.quotes.status,
 			minWidth: 130,
 			filterable: false,
@@ -295,6 +296,7 @@ const QuotesListClient: FC<SessionProps> = ({ session }) => {
 		},
 		{
 			field: 'spent',
+			valueFormatter: (value: number) => Number(value).toLocaleString('fr-MA'),
 			filterable: false,
 			headerName: t.quotes.spent,
 			minWidth: 150,
@@ -317,6 +319,7 @@ const QuotesListClient: FC<SessionProps> = ({ session }) => {
 		},
 		{
 			field: 'consumption_percent',
+			valueFormatter: (value: number | null) => (value ?? '—') + ' %',
 			filterable: false,
 			headerName: t.quotes.consumption,
 			minWidth: 150,
@@ -381,6 +384,7 @@ const QuotesListClient: FC<SessionProps> = ({ session }) => {
 		},
 		{
 			field: 'amount_ttc',
+			valueFormatter: (value: string | number) => Number(value).toLocaleString('fr-MA') + ' MAD',
 			headerName: t.quotes.amount_ttc,
 			flex: 0.9,
 			minWidth: 110,
@@ -395,6 +399,7 @@ const QuotesListClient: FC<SessionProps> = ({ session }) => {
 		},
 		{
 			field: 'date',
+			valueFormatter: (value: string | null) => formatDate(value),
 			headerName: t.common.date,
 			flex: 0.9,
 			minWidth: 110,
@@ -409,6 +414,7 @@ const QuotesListClient: FC<SessionProps> = ({ session }) => {
 		},
 		{
 			field: 'supplier_name',
+			valueFormatter: (value: string | null) => value ?? '—',
 			headerName: t.quotes.supplier,
 			flex: 1,
 			minWidth: 130,
@@ -422,6 +428,7 @@ const QuotesListClient: FC<SessionProps> = ({ session }) => {
 		},
 		{
 			field: 'created_by_user_name',
+			valueFormatter: (value: string | null) => value ?? '—',
 			headerName: t.common.createdBy,
 			flex: 1,
 			minWidth: 100,

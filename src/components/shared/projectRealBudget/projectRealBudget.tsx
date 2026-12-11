@@ -1,5 +1,6 @@
 'use client';
 
+import { ExportableDataGrid } from '@/components/shared/gridExport/exportableDataGrid';
 import { useFormik } from 'formik';
 import { toFormikValidate } from 'zod-formik-adapter';
 import { realBudgetEntrySchema } from '@/utils/formValidationSchemas';
@@ -50,7 +51,6 @@ import {
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import type { GridColDef, GridRenderCellParams } from '@mui/x-data-grid';
 import { useDataGridPagination } from '@/components/shared/paginatedDataGrid/useDataGridPagination';
-import { DataGrid } from '@mui/x-data-grid';
 import { frFR } from '@mui/x-data-grid/locales';
 import { format, parseISO, isValid } from 'date-fns';
 import {
@@ -495,6 +495,7 @@ const ProjectRealBudgetCard = ({
 		return [
 			{
 				field: 'date',
+				valueFormatter: (value: string, row: RealBudgetGridRow) => formatDate((row.isDraft ? date : value) || null),
 				headerName: t.common.date,
 				minWidth: 150,
 				flex: 0.8,
@@ -549,6 +550,7 @@ const ProjectRealBudgetCard = ({
 			},
 			{
 				field: 'stage',
+				valueFormatter: (value: string, row: RealBudgetGridRow) => row.isDraft ? stage : [value, row.isQueued && t.realBudget.pendingSave].filter(Boolean).join(' '),
 				headerName: t.realBudget.stage,
 				minWidth: 180,
 				flex: 0.95,
@@ -576,6 +578,7 @@ const ProjectRealBudgetCard = ({
 			},
 			{
 				field: 'description',
+				valueFormatter: (value: string, row: RealBudgetGridRow) => row.isDraft ? description : (value || '-'),
 				headerName: t.common.description,
 				minWidth: 220,
 				flex: 1.2,
@@ -601,6 +604,7 @@ const ProjectRealBudgetCard = ({
 			},
 			{
 				field: 'montant_client',
+				valueFormatter: (value: string, row: RealBudgetGridRow) => row.isDraft ? montantClient : formatMoney(value),
 				headerName: t.realBudget.clientAmount,
 				minWidth: 170,
 				flex: 0.9,
@@ -623,6 +627,7 @@ const ProjectRealBudgetCard = ({
 			},
 			{
 				field: 'montant_fournisseur',
+				valueFormatter: (value: string, row: RealBudgetGridRow) => row.isDraft ? montantFournisseur : formatMoney(value),
 				headerName: t.realBudget.supplierAmount,
 				minWidth: 180,
 				flex: 0.95,
@@ -645,6 +650,7 @@ const ProjectRealBudgetCard = ({
 			},
 			{
 				field: 'benefice',
+				valueFormatter: (value: string, row: RealBudgetGridRow) => row.isDraft && (!montantClient || !montantFournisseur) ? '-' : formatMoney(value),
 				headerName: t.realBudget.operationProfit,
 				minWidth: 145,
 				flex: 0.85,
@@ -670,6 +676,7 @@ const ProjectRealBudgetCard = ({
 			},
 			{
 				field: 'marge',
+				valueFormatter: (value: string | number, row: RealBudgetGridRow) => row.isDraft && (!montantClient || !montantFournisseur) ? '-' : formatPercent(value),
 				headerName: t.projects.margin,
 				minWidth: 105,
 				flex: 0.6,
@@ -820,7 +827,7 @@ const ProjectRealBudgetCard = ({
 
 				<ThemeProvider theme={getDefaultTheme()}>
 					<Box sx={{ width: '100%', height: hasRows ? 430 : 320 }}>
-						<DataGrid<RealBudgetGridRow>
+						<ExportableDataGrid<RealBudgetGridRow>
 							rows={gridRows}
 							columns={columns}
 							loading={isLoading}

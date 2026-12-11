@@ -302,6 +302,7 @@ const ExpensesListClient: FC<SessionProps> = ({ session }) => {
 		},
 		{
 			field: 'montant',
+			valueFormatter: (value: string | number) => Number(value).toLocaleString('fr-MA') + ' MAD',
 			headerName: t.common.amount,
 			flex: 0.9,
 			minWidth: 110,
@@ -316,6 +317,7 @@ const ExpensesListClient: FC<SessionProps> = ({ session }) => {
 		},
 		{
 			field: 'date',
+			valueFormatter: (value: string | null) => formatDate(value),
 			headerName: t.common.date,
 			flex: 0.9,
 			minWidth: 110,
@@ -330,6 +332,7 @@ const ExpensesListClient: FC<SessionProps> = ({ session }) => {
 		},
 		{
 			field: 'supplier_name',
+			valueFormatter: (value: string | null) => value ?? '—',
 			headerName: t.rawData.fieldLabels.expense.supplier,
 			flex: 1,
 			minWidth: 130,
@@ -343,6 +346,7 @@ const ExpensesListClient: FC<SessionProps> = ({ session }) => {
 		},
 		{
 			field: 'created_by_user_name',
+			valueFormatter: (value: string | null) => value ?? '—',
 			headerName: t.common.createdBy,
 			flex: 1,
 			minWidth: 100,

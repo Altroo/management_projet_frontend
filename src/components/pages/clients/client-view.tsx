@@ -1,5 +1,6 @@
 'use client';
 
+import { ExportableDataGrid } from '@/components/shared/gridExport/exportableDataGrid';
 import { listReturnUrl } from '@/utils/listReturn';
 import { runWithCleanup } from '@/utils/runWithCleanup';
 import { useState, type FC } from 'react';
@@ -43,7 +44,7 @@ import { CLIENTS_EDIT, CLIENTS_LIST, PROJECTS_VIEW } from '@/utils/routes';
 import { extractApiErrorMessage, formatDate } from '@/utils/helpers';
 import { useLanguage, useToast } from '@/utils/hooks';
 
-import { DataGrid, type GridColDef } from '@mui/x-data-grid';
+import { type GridColDef } from '@mui/x-data-grid';
 import { frFR, enUS } from '@mui/x-data-grid/locales';
 import type { ClientProjectHistoryType } from '@/types/projectTypes';
 import { getDefaultTheme } from '@/utils/themes';
@@ -246,7 +247,7 @@ const ClientViewClient: FC<SessionProps & { id: number }> = ({ session, id }) =>
 										<Divider sx={{ mb: 3 }} />
 										<ThemeProvider theme={getDefaultTheme()}>
 											<Box sx={{ width: '100%', height: client.projects.length ? 430 : 320 }}>
-												<DataGrid<ClientProjectHistoryType>
+												<ExportableDataGrid<ClientProjectHistoryType>
 													rows={client.projects}
 													columns={columns}
 													loading={isLoading}

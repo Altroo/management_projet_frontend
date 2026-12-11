@@ -150,6 +150,7 @@ const SuppliersListClient: FC<SessionProps> = ({ session }) => {
 		{ field: 'specialite', headerName: t.suppliers.speciality, flex: 1, minWidth: 150 },
 		{
 			field: 'total_paid',
+			valueFormatter: (value: number) => Number(value).toLocaleString('fr-MA'),
 			headerName: t.suppliers.totalPaid,
 			flex: 0.9,
 			minWidth: 120,

@@ -73,6 +73,9 @@ export const fr: TranslationDictionary = {
 		bulkDeleteQuotes: (n: number) => `Supprimer ${n} devis`,
 	},
 	common: {
+		downloadGridCsv: 'Télécharger en CSV',
+		downloadGridExcel: 'Télécharger en Excel',
+		gridExportError: 'Impossible de télécharger le fichier.',
 		yes: 'Oui',
 		no: 'Non',
 		save: 'Enregistrer',

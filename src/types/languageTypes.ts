@@ -71,6 +71,9 @@ export type TranslationDictionary = {
 		bulkDeleteQuotes: (n: number) => string;
 	};
 	common: {
+		downloadGridCsv: string;
+		downloadGridExcel: string;
+		gridExportError: string;
 		yes: string;
 		no: string;
 		save: string;

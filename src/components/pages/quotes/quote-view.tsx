@@ -1,5 +1,6 @@
 'use client';
 
+import { ExportableDataGrid } from '@/components/shared/gridExport/exportableDataGrid';
 import { listReturnUrl } from '@/utils/listReturn';
 import { isValidElement, useState, type FC, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
@@ -40,7 +41,7 @@ import {
 	AccountBalanceWallet as AccountBalanceWalletIcon,
 	CompareArrows as CompareArrowsIcon,
 } from '@mui/icons-material';
-import { DataGrid, type GridColDef } from '@mui/x-data-grid';
+import { type GridColDef } from '@mui/x-data-grid';
 import { frFR, enUS } from '@mui/x-data-grid/locales';
 import { getDefaultTheme } from '@/utils/themes';
 import { ExpenseFormContent } from '@/components/pages/expenses/expense-form';
@@ -429,7 +430,7 @@ const QuoteViewClient: FC<SessionProps & { id: number }> = ({ session, id }) => 
 										{expensesError && <Alert severity="error">{t.quotes.loadError}</Alert>}
 										<ThemeProvider theme={getDefaultTheme()}>
 											<Box sx={{ width: '100%', height: expenses.length ? 430 : 320 }}>
-												<DataGrid
+												<ExportableDataGrid
 													rows={expenses}
 													columns={columns}
 													loading={expensesLoading}
