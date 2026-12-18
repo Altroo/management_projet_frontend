@@ -348,6 +348,9 @@ export const en: TranslationDictionary = {
 		homeBtn: 'Home',
 	},
 	pdf: {
+		previewTitle: 'PDF preview',
+		download: 'Download PDF',
+		previewUnavailable: 'This browser cannot display the PDF here. Download it to open or print it.',
 		translationPending: 'The document translation is being prepared. Please try again later.',
 		generatePdf: 'PDF Generation',
 		chooseLanguage: 'Choose the language in which you want to generate the PDF document.',
@@ -507,7 +510,7 @@ export const en: TranslationDictionary = {
 		generationError: 'Error generating the PDF report',
 		preparingReport: 'Preparing the report',
 		translatingAndGenerating: 'Step 1 of 2 · Translating content and generating the PDF…',
-		downloadingFile: 'Step 2 of 2 · Downloading the file…',
+		loadingPreview: 'Step 2 of 2 · Loading the PDF preview…',
 		generationProgress: 'Report generation progress',
 		progressHelp: 'Names, dates, identifiers, and amounts remain unchanged.',
 	},

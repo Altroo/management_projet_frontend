@@ -349,6 +349,9 @@ export const fr: TranslationDictionary = {
 		homeBtn: 'Accueil',
 	},
 	pdf: {
+		previewTitle: 'Aperçu du PDF',
+		download: 'Télécharger le PDF',
+		previewUnavailable: 'Ce navigateur ne peut pas afficher le PDF ici. Téléchargez-le pour l’ouvrir ou l’imprimer.',
 		translationPending: 'La traduction du document est en préparation. Veuillez réessayer plus tard.',
 		generatePdf: 'Génération du PDF',
 		chooseLanguage: 'Choisissez la langue dans laquelle vous souhaitez générer le document PDF.',
@@ -508,7 +511,7 @@ export const fr: TranslationDictionary = {
 		generationError: 'Erreur lors de la génération du rapport PDF',
 		preparingReport: 'Préparation du rapport',
 		translatingAndGenerating: 'Étape 1 sur 2 · Traduction du contenu et génération du PDF…',
-		downloadingFile: 'Étape 2 sur 2 · Téléchargement du fichier…',
+		loadingPreview: 'Étape 2 sur 2 · Chargement de l’aperçu du PDF…',
 		generationProgress: 'Progression de la génération du rapport',
 		progressHelp: 'Les noms, dates, identifiants et montants restent inchangés.',
 	},

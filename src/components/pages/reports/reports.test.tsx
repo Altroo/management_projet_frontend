@@ -2,7 +2,11 @@ import { type ChangeEvent, type ReactNode } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { format } from 'date-fns';
 import ReportsClient from './reports';
-import { downloadFileBlob } from '@/utils/fileDownload';
+import { fetchReportPdf } from '@/utils/fileDownload';
+
+const mockOpenPdf = jest.fn();
+const mockPdf = { blob: new Blob(['pdf'], { type: 'application/pdf' }), filename: 'rapport.pdf' };
+jest.mock('@/providers/pdfPreviewProvider', () => ({ usePdfPreview: () => mockOpenPdf }));
 
 const mockProjects = [
 	{ id: 7, nom: 'Projet Sept', date_debut: '2026-05-01' },
@@ -78,7 +82,7 @@ jest.mock('@/store/services/project', () => ({
 }));
 jest.mock('@/utils/fileDownload', () => ({
 	...jest.requireActual('@/utils/fileDownload'),
-	downloadFileBlob: jest.fn().mockResolvedValue(undefined),
+	fetchReportPdf: jest.fn(),
 }));
 jest.mock('@/utils/routes', () => ({
 	REPORTS_DOWNLOAD: (
@@ -108,7 +112,7 @@ jest.mock('@/utils/hooks', () => ({
 				generationError: 'Erreur',
 				preparingReport: 'Préparation du rapport',
 				translatingAndGenerating: 'Étape 1 sur 2 · Traduction et génération',
-				downloadingFile: 'Étape 2 sur 2 · Téléchargement',
+				loadingPreview: 'Étape 2 sur 2 · Chargement de l’aperçu',
 				generationProgress: 'Progression',
 				progressHelp: 'Les valeurs protégées restent inchangées.',
 			},
@@ -119,10 +123,10 @@ jest.mock('@/utils/hooks', () => ({
 describe('ReportsClient', () => {
 	beforeEach(() => {
 		jest.clearAllMocks();
-		(downloadFileBlob as jest.Mock).mockResolvedValue(undefined);
+		(fetchReportPdf as jest.Mock).mockResolvedValue(mockPdf);
 	});
 
-	it('validates dates and uses the Facturation language step before downloading', async () => {
+	it('validates dates and opens the selected report in the PDF preview', async () => {
 		render(<ReportsClient />);
 		fireEvent.change(screen.getByLabelText('Date de début'), { target: { value: '2026-03-01' } });
 		fireEvent.change(screen.getByLabelText('Date de fin'), { target: { value: '2026-03-31' } });
@@ -130,20 +134,21 @@ describe('ReportsClient', () => {
 		await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Français' })));
 
 		await waitFor(() =>
-			expect(downloadFileBlob).toHaveBeenCalledWith(
+			expect(fetchReportPdf).toHaveBeenCalledWith(
 				'/api/reports/pdf?language=fr&from=2026-03-01&to=2026-03-31&project=',
 				expect.objectContaining({ onResponseReady: expect.any(Function) }),
 			),
 		);
+		expect(mockOpenPdf).toHaveBeenCalledWith(mockPdf.blob, mockPdf.filename);
 	});
 
-	it('shows translation, PDF generation, and download progress explicitly', async () => {
+	it('shows translation, PDF generation, and preview loading progress explicitly', async () => {
 		let resolveDownload: () => void = () => undefined;
 		let notifyResponseReady: () => void = () => undefined;
-		(downloadFileBlob as jest.Mock).mockImplementation(
+		(fetchReportPdf as jest.Mock).mockImplementation(
 			(_url: string, options: { onResponseReady: () => void }) =>
-				new Promise<void>((resolve) => {
-					resolveDownload = resolve;
+				new Promise<typeof mockPdf>((resolve) => {
+					resolveDownload = () => resolve(mockPdf);
 					notifyResponseReady = options.onResponseReady;
 				}),
 		);
@@ -157,14 +162,14 @@ describe('ReportsClient', () => {
 		expect(screen.getByRole('progressbar', { name: 'Progression' })).toBeInTheDocument();
 
 		act(() => notifyResponseReady());
-		expect(await screen.findByText('Étape 2 sur 2 · Téléchargement')).toBeInTheDocument();
+		expect(await screen.findByText('Étape 2 sur 2 · Chargement de l’aperçu')).toBeInTheDocument();
 
 		await act(async () => resolveDownload());
 		await waitFor(() => expect(screen.queryByRole('progressbar', { name: 'Progression' })).not.toBeInTheDocument());
 	});
 
 	it('keeps a generation failure visible on the report page', async () => {
-		(downloadFileBlob as jest.Mock).mockRejectedValueOnce({ data: { message: 'Model unavailable' } });
+		(fetchReportPdf as jest.Mock).mockRejectedValueOnce({ data: { message: 'Model unavailable' } });
 		render(<ReportsClient />);
 
 		fireEvent.click(screen.getByRole('button', { name: 'Générer le PDF' }));
@@ -184,7 +189,7 @@ describe('ReportsClient', () => {
 		expect(button).toBeEnabled();
 		fireEvent.click(button);
 		expect(window.scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
-		expect(downloadFileBlob).not.toHaveBeenCalled();
+		expect(fetchReportPdf).not.toHaveBeenCalled();
 		await act(async () => {});
 	});
 
@@ -226,7 +231,7 @@ describe('ReportsClient', () => {
 		fireEvent.click(screen.getByRole('button', { name: 'Générer le PDF' }));
 		await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Français' })));
 		await waitFor(() =>
-			expect(downloadFileBlob).toHaveBeenCalledWith(
+			expect(fetchReportPdf).toHaveBeenCalledWith(
 				expect.stringContaining('include_estimates=true'),
 				expect.anything(),
 			),

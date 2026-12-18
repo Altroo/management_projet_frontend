@@ -48,7 +48,8 @@ import PdfLanguageModal from '@/components/shared/pdfLanguageModal/pdfLanguageMo
 import { Protected } from '@/components/layouts/protected/protected';
 import { extractApiErrorMessage, formatDate } from '@/utils/helpers';
 import { showPdfError } from '@/utils/pdfErrors';
-import { downloadFileBlob } from '@/utils/fileDownload';
+import { fetchReportPdf } from '@/utils/fileDownload';
+import { usePdfPreview } from '@/providers/pdfPreviewProvider';
 import { useLanguage, useToast } from '@/utils/hooks';
 import { STATUS_CHIP_COLORS } from '@/utils/rawData';
 import ProjectPaymentScheduleCard from '@/components/shared/projectPaymentSchedule/projectPaymentSchedule';
@@ -126,6 +127,7 @@ interface Props extends SessionProps {
 
 const ProjectViewClient: FC<Props> = ({ session, id }) => {
 	const { t } = useLanguage();
+	const openPdf = usePdfPreview();
 	const router = useRouter();
 	const token = useInitAccessToken(session);
 	const { data: project, isLoading, error } = useGetProjectQuery({ id }, { skip: !token });
@@ -181,13 +183,14 @@ const ProjectViewClient: FC<Props> = ({ session, id }) => {
 		await runWithCleanup(
 			async () => {
 				try {
-					await downloadFileBlob(
+					const { blob, filename } = await fetchReportPdf(
 						REPORTS_DOWNLOAD(language, {
 							projectId: id,
 							projectName: project.nom,
 							...(includeEstimates ? { includeEstimates: true } : {}),
 						}),
 					);
+					openPdf(blob, filename);
 				} catch (err) {
 					showPdfError(
 						err,

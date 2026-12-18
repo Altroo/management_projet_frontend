@@ -35,12 +35,13 @@ import { extractApiErrorMessage } from '@/utils/helpers';
 import { useLanguage, useToast } from '@/utils/hooks';
 import { REPORTS_DOWNLOAD, type PdfLanguage } from '@/utils/routes';
 import { PdfTranslationDeferredError } from '@/utils/pdfErrors';
-import { downloadFileBlob } from '@/utils/fileDownload';
+import { fetchReportPdf } from '@/utils/fileDownload';
+import { usePdfPreview } from '@/providers/pdfPreviewProvider';
 import { textInputTheme } from '@/utils/themes';
 import Styles from '@/styles/dashboard/dashboard.module.sass';
 
 const inputTheme = textInputTheme();
-type GenerationStage = 'preparing' | 'downloading';
+type GenerationStage = 'preparing' | 'loadingPreview';
 
 const currentYearPeriod = () => {
 	const year = new Date().getFullYear();
@@ -65,6 +66,7 @@ export const defaultReportStartDate = (
 
 const ReportsClient: FC<SessionProps> = ({ session }) => {
 	const { t } = useLanguage();
+	const openPdf = usePdfPreview();
 	const { onError } = useToast();
 	const token = useInitAccessToken(session);
 	const [initialPeriod] = useState(currentYearPeriod);
@@ -117,7 +119,7 @@ const ReportsClient: FC<SessionProps> = ({ session }) => {
 			async () => {
 				await runAsyncWithErrorHandler(
 					async () => {
-						await downloadFileBlob(
+						const { blob, filename } = await fetchReportPdf(
 							REPORTS_DOWNLOAD(language, {
 								dateFrom,
 								dateTo,
@@ -125,8 +127,9 @@ const ReportsClient: FC<SessionProps> = ({ session }) => {
 								...(projectId && includeEstimates ? { includeEstimates: true } : {}),
 								projectName: projectId ? selectedProject?.value : undefined,
 							}),
-							{ onResponseReady: () => setGenerationStage('downloading') },
+							{ onResponseReady: () => setGenerationStage('loadingPreview') },
 						);
+						openPdf(blob, filename);
 					},
 					async (error) => {
 						if (error instanceof PdfTranslationDeferredError) {
@@ -249,7 +252,7 @@ const ReportsClient: FC<SessionProps> = ({ session }) => {
 											{t.reports.preparingReport}: {generatingLanguageLabel}
 										</Typography>
 										<Typography variant="body2">
-											{generationStage === 'preparing' ? t.reports.translatingAndGenerating : t.reports.downloadingFile}
+											{generationStage === 'preparing' ? t.reports.translatingAndGenerating : t.reports.loadingPreview}
 										</Typography>
 										<LinearProgress aria-label={t.reports.generationProgress} />
 										<Typography variant="caption" color="text.secondary">

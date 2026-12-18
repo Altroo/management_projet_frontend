@@ -1,4 +1,4 @@
-import { downloadFileBlob, downloadFileUrl, financialReportFilename } from './fileDownload';
+import { fetchReportPdf, downloadFileUrl, financialReportFilename } from './fileDownload';
 
 describe('financialReportFilename', () => {
 	it('names an all-project report with its period and language', () => {
@@ -36,18 +36,8 @@ describe('downloadFileUrl', () => {
 	});
 });
 
-describe('downloadFileBlob', () => {
-	const createObjectURL = jest.fn(() => 'blob:report');
-	const revokeObjectURL = jest.fn();
-
-	beforeEach(() => {
-		jest.restoreAllMocks();
-		Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createObjectURL });
-		Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: revokeObjectURL });
-	});
-
-	it('waits for the response and downloads the returned blob filename', async () => {
-		const click = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+describe('fetchReportPdf', () => {
+	it('returns the fetched PDF with the server filename', async () => {
 		const onResponseReady = jest.fn();
 		global.fetch = jest.fn().mockResolvedValue({
 			ok: true,
@@ -58,12 +48,11 @@ describe('downloadFileBlob', () => {
 			}),
 		});
 
-		await downloadFileBlob('/api/reports/pdf?language=en', { onResponseReady });
+		const result = await fetchReportPdf('/api/reports/pdf?language=en', { onResponseReady });
 
 		expect(onResponseReady).toHaveBeenCalledTimes(1);
-		expect(click).toHaveBeenCalledTimes(1);
-		expect(createObjectURL).toHaveBeenCalledTimes(1);
-		expect(revokeObjectURL).toHaveBeenCalledWith('blob:report');
+		expect(result.filename).toBe('report-en.pdf');
+		expect(result.blob.type).toBe('application/pdf');
 	});
 
 	it('exposes a backend JSON error instead of downloading a partial file', async () => {
@@ -73,7 +62,7 @@ describe('downloadFileBlob', () => {
 			headers: new Headers({ 'content-type': 'application/json' }),
 		});
 
-		await expect(downloadFileBlob('/api/reports/pdf?language=en')).rejects.toMatchObject({
+		await expect(fetchReportPdf('/api/reports/pdf?language=en')).rejects.toMatchObject({
 			message: 'Unable to download file.',
 			data: { message: 'Model unavailable' },
 		});
@@ -88,15 +77,14 @@ describe('translation preparation', () => {
 		headers: new Headers({ 'content-type': 'application/json' }),
 		clone: () => ({ json: async () => ({ details: { code } }) }),
 	});
-	it('waits for a pending translation then downloads without an error', async () => {
+	it('waits for a pending translation then returns the PDF', async () => {
 		jest.useFakeTimers();
-		jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation();
 		global.fetch = jest
 			.fn()
 			.mockResolvedValueOnce(pending('pdf_translation_pending'))
 			.mockResolvedValueOnce({ ok: true, status: 200, blob: async () => new Blob(['pdf']), headers: new Headers() });
 		const onResponseReady = jest.fn();
-		const task = downloadFileBlob('/api/reports/pdf?language=en', { onResponseReady });
+		const task = fetchReportPdf('/api/reports/pdf?language=en', { onResponseReady });
 		await jest.advanceTimersByTimeAsync(2000);
 		await task;
 		expect(fetch).toHaveBeenCalledTimes(2);
@@ -104,7 +92,7 @@ describe('translation preparation', () => {
 	});
 	it('stops polling a quota wait without downloading a partial file', async () => {
 		global.fetch = jest.fn().mockResolvedValue(pending('pdf_translation_deferred'));
-		await expect(downloadFileBlob('/api/reports/pdf?language=en')).rejects.toMatchObject({
+		await expect(fetchReportPdf('/api/reports/pdf?language=en')).rejects.toMatchObject({
 			name: 'PdfTranslationDeferredError',
 		});
 		expect(fetch).toHaveBeenCalledTimes(1);
@@ -112,7 +100,7 @@ describe('translation preparation', () => {
 	it('bounds how long newly queued text can keep the spinner active', async () => {
 		jest.useFakeTimers();
 		global.fetch = jest.fn().mockResolvedValue(pending('pdf_translation_pending'));
-		const result = downloadFileBlob('/api/reports/pdf?language=en').catch((error: Error) => error.name);
+		const result = fetchReportPdf('/api/reports/pdf?language=en').catch((error: Error) => error.name);
 		await jest.advanceTimersByTimeAsync(45_000);
 		expect(await result).toBe('PdfTranslationDeferredError');
 		expect(fetch).toHaveBeenCalledTimes(23);

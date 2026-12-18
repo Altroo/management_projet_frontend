@@ -41,11 +41,11 @@ export const downloadFileUrl = (url: string): void => {
 	link.remove();
 };
 
-interface DownloadFileBlobOptions {
+interface FetchReportPdfOptions {
 	onResponseReady?: () => void;
 }
 
-export const downloadFileBlob = async (url: string, options: DownloadFileBlobOptions = {}): Promise<void> => {
+export const fetchReportPdf = async (url: string, options: FetchReportPdfOptions = {}) => {
 	const deadline = Date.now() + 45_000;
 	let response: Response;
 	while (true) {
@@ -77,19 +77,7 @@ export const downloadFileBlob = async (url: string, options: DownloadFileBlobOpt
 
 	options.onResponseReady?.();
 	const blob = await response.blob();
-	const objectUrl = URL.createObjectURL(blob);
 	const disposition = response.headers.get('content-disposition') ?? '';
 	const filename = disposition.match(/filename="?([^";]+)"?/i)?.[1] ?? 'download.pdf';
-	const link = document.createElement('a');
-	link.href = objectUrl;
-	link.download = filename;
-	link.rel = 'noopener';
-	link.style.display = 'none';
-	document.body.appendChild(link);
-	try {
-		link.click();
-	} finally {
-		link.remove();
-		URL.revokeObjectURL(objectUrl);
-	}
+	return { blob, filename };
 };
